@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Holiday Extras — Editorial Decision Tool</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Source+Serif+4:opsz,wght@8..60,300;8..60,400;8..60,600&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        button {
+            appearance: none;
+            -webkit-appearance: none;
+            background: none;
+            border: none;
+            padding: 0;
+            margin: 0;
+            font: inherit;
+            color: inherit;
+            cursor: pointer;
+            text-align: left;
+        }
+
+        :root {
+            --bg:      #0f0f0f;
+            --bg2:     #161616;
+            --bg3:     #1e1e1e;
+            --text:    #e8e4dd;
+            --muted:   #7a776f;
+            --faint:   #3a3830;
+            --yellow:  #FDDC06;   /* HX brand yellow */
+            --yellow2: #d9bb00;   /* hover/dim */
+            --purple:  #542E91;   /* HX brand purple */
+            --purple2: #3d2069;   /* hover */
+            --border:  #272727;
+        }
+
+        html, body {
+            min-height: 100%;
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Source Serif 4', Georgia, serif;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ── Stage transitions ── */
+        @keyframes stageIn  { from { opacity:0; transform:translateY(16px) } to { opacity:1; transform:translateY(0) } }
+        @keyframes stageOut { from { opacity:1; transform:translateY(0) }    to { opacity:0; transform:translateY(-10px) } }
+
+        .stage          { display: none; }
+        .stage.active   { display: block; animation: stageIn  .45s cubic-bezier(.4,0,.2,1) both; }
+        .stage.exiting  { display: block; animation: stageOut .3s ease forwards; }
+
+        /* ═══════════════════════════════════════
+           MASTHEAD
+        ═══════════════════════════════════════ */
+        .masthead {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 40px;
+            background: var(--purple);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .logo {
+            font-family: 'Source Serif 4', sans-serif;
+            font-size: 17px;
+            font-weight: 300;
+            letter-spacing: 0.5px;
+            color: #fff;
+        }
+
+        .logo strong {
+            font-weight: 600;
+            color: var(--yellow);
+        }
+
+        .progress {
+            display: flex;
+            align-items: center;
+        }
+
+        .prog-step {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            color: rgba(255,255,255,0.35);
+            transition: color .3s;
+        }
+
+        .prog-step.done   { color: rgba(255,255,255,0.6); }
+        .prog-step.active { color: var(--yellow); }
+
+        .prog-num {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            border: 1px solid currentColor;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: 600;
+            line-height: 1;
+        }
+
+        .prog-label {
+            font-size: 10px;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+        }
+
+        .prog-line {
+            width: 28px;
+            height: 1px;
+            background: rgba(255,255,255,0.2);
+            margin: 0 10px;
+        }
+
+        .edition-tag {
+            font-size: 10px;
+            letter-spacing: 2.5px;
+            text-transform: uppercase;
+            color: rgba(255,255,255,0.5);
+        }
+
+        /* ═══════════════════════════════════════
+           STAGE 1 — STORY PICKER
+        ═══════════════════════════════════════ */
+        .s1-header {
+            text-align: center;
+            padding: 66px 40px 52px;
+        }
+
+        .kicker {
+            font-size: 10px;
+            letter-spacing: 3.5px;
+            text-transform: uppercase;
+            color: var(--yellow);
+            margin-bottom: 18px;
+        }
+
+        .s1-h1 {
+            font-family: 'Playfair Display', serif;
+            font-size: clamp(2.4rem, 5.5vw, 4rem);
+            font-weight: 900;
+            line-height: 1.05;
+            margin-bottom: 18px;
+        }
+
+        .s1-h1 em {
+            font-style: italic;
+            color: var(--yellow);
+        }
+
+        .s1-sub {
+            font-size: 1rem;
+            color: var(--muted);
+            font-weight: 300;
+            max-width: 400px;
+            margin: 0 auto;
+            line-height: 1.65;
+        }
+
+        /* Story grid */
+        .story-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 3px;
+            padding: 0 3px 72px;
+            max-width: 1280px;
+            margin: 0 auto;
+        }
+
+        .story-card {
+            display: block;
+            width: 100%;
+            position: relative;
+            overflow: hidden;
+            aspect-ratio: 3/2;
+            background: #111;
+        }
+
+        .story-card img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            transition: transform .65s cubic-bezier(.4,0,.2,1), filter .35s ease;
+            filter: brightness(.42) saturate(.55);
+        }
+
+        .story-card:hover img,
+        .story-card:focus-visible img {
+            transform: scale(1.07);
+            filter: brightness(.58) saturate(.88);
+        }
+
+        .story-card-overlay {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(to top, rgba(0,0,0,.93) 0%, rgba(0,0,0,.18) 55%, transparent 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 16px 18px 20px;
+            transition: background .3s;
+        }
+
+        .story-card:hover .story-card-overlay {
+            background: linear-gradient(to top, rgba(0,0,0,.97) 0%, rgba(0,0,0,.28) 58%, transparent 100%);
+        }
+
+        .story-num {
+            font-family: 'Playfair Display', serif;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            color: rgba(253,220,6,.55);
+            align-self: flex-start;
+        }
+
+        .story-headline {
+            font-family: 'Playfair Display', serif;
+            font-size: clamp(.86rem, 1.35vw, 1.12rem);
+            font-weight: 700;
+            line-height: 1.25;
+            color: #fff;
+            transition: color .2s;
+        }
+
+        .story-card:hover .story-headline {
+            color: var(--yellow);
+        }
+
+        .story-cta {
+            font-size: 9.5px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--yellow);
+            margin-top: 8px;
+            opacity: 0;
+            transform: translateY(5px);
+            transition: opacity .25s, transform .25s;
+        }
+
+        .story-card:hover .story-cta,
+        .story-card:focus-visible .story-cta {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* ═══════════════════════════════════════
+           STAGE 2 — DATA
+        ═══════════════════════════════════════ */
+        .s2-wrap {
+            max-width: 760px;
+            margin: 0 auto;
+            padding: 64px 40px 60px;
+        }
+
+        .eyebrow-row {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin-bottom: 22px;
+        }
+
+        .eyebrow-text {
+            font-size: 10px;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            color: var(--yellow);
+            white-space: nowrap;
+        }
+
+        .eyebrow-rule {
+            flex: 1;
+            height: 1px;
+            background: var(--border);
+        }
+
+        .s2-headline {
+            font-family: 'Playfair Display', serif;
+            font-size: clamp(1.9rem, 4.5vw, 3.2rem);
+            font-weight: 900;
+            line-height: 1.1;
+            margin-bottom: 52px;
+        }
+
+        /* Data block */
+        .data-block {
+            text-align: center;
+            padding: 52px 0 48px;
+            border-top: 1px solid var(--border);
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 44px;
+        }
+
+        .counter-row {
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+            gap: 2px;
+            margin-bottom: 22px;
+        }
+
+        .counter-num {
+            font-family: 'Playfair Display', serif;
+            font-size: clamp(6rem, 18vw, 10.5rem);
+            font-weight: 900;
+            color: var(--yellow);
+            line-height: 1;
+            min-width: 1.6ch;
+            text-align: right;
+            letter-spacing: -2px;
+        }
+
+        .counter-pct {
+            font-family: 'Playfair Display', serif;
+            font-size: clamp(2.5rem, 7vw, 4.5rem);
+            font-weight: 700;
+            color: var(--yellow);
+            margin-top: .16em;
+            opacity: .8;
+        }
+
+        .data-label {
+            font-size: clamp(.92rem, 1.8vw, 1.1rem);
+            color: var(--text);
+            font-weight: 300;
+            max-width: 400px;
+            margin: 0 auto 34px;
+            line-height: 1.6;
+        }
+
+        .trend-quote {
+            text-align: left;
+            max-width: 520px;
+            margin: 0 auto;
+            padding: 18px 22px;
+            border-left: 2px solid var(--yellow);
+            background: var(--bg2);
+        }
+
+        .trend-text {
+            font-size: .9rem;
+            line-height: 1.7;
+            color: var(--muted);
+            font-style: italic;
+        }
+
+        .source-note {
+            font-size: .68rem;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--faint);
+            margin-top: 22px;
+        }
+
+        /* Stage nav */
+        .stage-nav {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .btn-ghost {
+            border: 1px solid var(--border);
+            color: var(--muted);
+            font-family: 'Source Serif 4', serif;
+            font-size: .75rem;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            padding: 10px 22px;
+            transition: border-color .2s, color .2s;
+        }
+
+        .btn-ghost:hover { border-color: var(--muted); color: var(--text); }
+
+        .btn-primary {
+            background: var(--purple);
+            border: 1px solid var(--purple);
+            color: #fff;
+            font-family: 'Source Serif 4', serif;
+            font-size: .75rem;
+            font-weight: 600;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            padding: 10px 28px;
+            transition: background .2s, border-color .2s;
+        }
+
+        .btn-primary:hover { background: var(--purple2); border-color: var(--purple2); }
+
+        /* ═══════════════════════════════════════
+           STAGE 3 — ANGLE PICKER
+        ═══════════════════════════════════════ */
+        .s3-wrap {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 58px 40px 64px;
+        }
+
+        .s3-header { margin-bottom: 38px; }
+
+        .s3-h2 {
+            font-family: 'Playfair Display', serif;
+            font-size: clamp(1.5rem, 3.5vw, 2.3rem);
+            font-weight: 900;
+            margin-bottom: 8px;
+            margin-top: 10px;
+        }
+
+        .s3-sub {
+            font-size: .88rem;
+            color: var(--muted);
+            font-weight: 300;
+        }
+
+        /* Angle cards */
+        .angle-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-bottom: 22px;
+        }
+
+        .angle-card {
+            display: block;
+            width: 100%;
+            background: var(--bg2);
+            border: 1px solid var(--border);
+            padding: 28px 20px 24px;
+            position: relative;
+            transition: border-color .22s, background .22s, transform .18s;
+        }
+
+        .angle-card:hover:not(.locked) {
+            border-color: #3a3830;
+            background: var(--bg3);
+            transform: translateY(-2px);
+        }
+
+        .angle-card:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
+
+        .angle-card.correct {
+            border-color: var(--yellow);
+            background: rgba(253,220,6,.04);
+        }
+
+        .angle-card.incorrect {
+            border-color: var(--border);
+            opacity: .42;
+        }
+
+        .angle-card.locked {
+            cursor: default;
+            transform: none !important;
+        }
+
+        .angle-idx {
+            font-family: 'Playfair Display', serif;
+            font-size: 2.2rem;
+            font-weight: 900;
+            color: var(--border);
+            line-height: 1;
+            margin-bottom: 14px;
+            transition: color .22s;
+        }
+
+        .angle-card:hover:not(.locked) .angle-idx { color: var(--faint); }
+        .angle-card.correct .angle-idx            { color: var(--yellow); }
+
+        .angle-title {
+            font-family: 'Source Serif 4', serif;
+            font-size: .875rem;
+            font-weight: 600;
+            line-height: 1.35;
+            color: var(--text);
+            margin-bottom: 8px;
+        }
+
+        .angle-desc {
+            font-size: .76rem;
+            color: var(--muted);
+            font-weight: 300;
+            line-height: 1.55;
+        }
+
+        .angle-badge {
+            display: inline-block;
+            background: var(--yellow);
+            color: #0f0f0f;
+            font-family: 'Source Serif 4', serif;
+            font-size: .62rem;
+            font-weight: 700;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            padding: 3px 9px;
+            margin-top: 14px;
+            opacity: 0;
+            transition: opacity .3s .1s;
+        }
+
+        .angle-card.correct .angle-badge { opacity: 1; }
+
+        /* Example reveal panel */
+        .example-outer {
+            overflow: hidden;
+            max-height: 0;
+            transition: max-height .6s cubic-bezier(.4,0,.2,1);
+        }
+
+        .example-outer.open { max-height: 1000px; }
+
+        .example-inner {
+            background: var(--bg2);
+            border: 1px solid var(--border);
+            border-left: 3px solid var(--yellow);
+            padding: 32px 36px;
+            opacity: 0;
+            transform: translateY(10px);
+            transition: opacity .4s .25s ease, transform .4s .25s ease;
+        }
+
+        .example-outer.open .example-inner {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .example-kicker {
+            font-size: 10px;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            color: var(--yellow);
+            margin-bottom: 16px;
+        }
+
+        .example-copy {
+            font-size: 1.04rem;
+            font-style: italic;
+            line-height: 1.72;
+            color: var(--text);
+            margin-bottom: 28px;
+        }
+
+        .example-divider { height: 1px; background: var(--border); margin-bottom: 24px; }
+
+        /* Press clipping card */
+        .press-card {
+            display: grid;
+            grid-template-columns: 220px 1fr;
+            gap: 0;
+            background: var(--bg3);
+            border: 1px solid var(--border);
+            overflow: hidden;
+        }
+
+        .press-img {
+            position: relative;
+            overflow: hidden;
+            background: #111;
+        }
+
+        .press-img img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            filter: brightness(.85);
+            transition: filter .3s, transform .4s;
+        }
+
+        .press-card:hover .press-img img {
+            filter: brightness(1);
+            transform: scale(1.03);
+        }
+
+        .press-body {
+            padding: 22px 24px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .press-pub {
+            font-size: 10px;
+            letter-spacing: 2.5px;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin-bottom: 10px;
+        }
+
+        .press-headline {
+            font-family: 'Playfair Display', serif;
+            font-size: clamp(.9rem, 1.5vw, 1.1rem);
+            font-weight: 700;
+            line-height: 1.35;
+            color: var(--text);
+            flex: 1;
+            margin-bottom: 18px;
+        }
+
+        .press-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            color: var(--yellow);
+            text-decoration: none;
+            font-size: .74rem;
+            font-weight: 600;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            border-bottom: 1px solid transparent;
+            padding-bottom: 1px;
+            transition: border-color .2s;
+            align-self: flex-start;
+        }
+
+        .press-link:hover { border-bottom-color: var(--yellow); }
+
+        /* Stage 3 footer */
+        .s3-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-top: 34px;
+            padding-top: 28px;
+            border-top: 1px solid var(--border);
+        }
+
+        .btn-text {
+            font-family: 'Source Serif 4', serif;
+            font-size: .72rem;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--muted);
+            transition: color .2s;
+        }
+
+        .btn-text:hover { color: var(--text); }
+
+        /* ── Responsive ── */
+        @media (max-width: 900px) {
+            .angle-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+
+        @media (max-width: 768px) {
+            .masthead { padding: 12px 20px; }
+            .prog-label { display: none; }
+            .s1-header { padding: 46px 20px 38px; }
+            .story-grid {
+                grid-template-columns: repeat(2, 1fr);
+                padding: 0 2px 52px;
+            }
+            .s2-wrap { padding: 46px 20px 52px; }
+            .s3-wrap { padding: 46px 20px 52px; }
+            .example-inner { padding: 24px 20px; }
+            .press-card {
+                grid-template-columns: 1fr;
+            }
+            .press-img {
+                height: 180px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .story-headline { font-size: .84rem; }
+            .angle-grid { gap: 8px; }
+            .angle-card { padding: 22px 16px 20px; }
+            .angle-idx { font-size: 1.8rem; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ══ MASTHEAD ══════════════════════════════════════ -->
+<header class="masthead">
+    <div class="logo">holiday<strong>extras</strong></div>
+
+    <nav class="progress" aria-label="Progress">
+        <div class="prog-step active" id="step1">
+            <div class="prog-num">1</div>
+            <span class="prog-label">Story</span>
+        </div>
+        <div class="prog-line"></div>
+        <div class="prog-step" id="step2">
+            <div class="prog-num">2</div>
+            <span class="prog-label">Data</span>
+        </div>
+        <div class="prog-line"></div>
+        <div class="prog-step" id="step3">
+            <div class="prog-num">3</div>
+            <span class="prog-label">Angle</span>
+        </div>
+    </nav>
+
+    <div class="edition-tag">Editorial Decision Tool</div>
+</header>
+
+
+<!-- ══ STAGE 1 — PICK A STORY ═══════════════════════ -->
+<section class="stage active" id="stage1" aria-label="Pick a story">
+    <div class="s1-header">
+        <p class="kicker">Travel Disruption Tracker</p>
+        <h1 class="s1-h1">What's the <em>story?</em></h1>
+        <p class="s1-sub">Click a news story to explore how Holiday Extras would cover it.</p>
+    </div>
+    <div class="story-grid" id="storyGrid"></div>
+</section>
+
+
+<!-- ══ STAGE 2 — THE DATA ════════════════════════════ -->
+<section class="stage" id="stage2" aria-label="Story data">
+    <div class="s2-wrap">
+        <div class="eyebrow-row">
+            <span class="eyebrow-text">Travel Disruption Tracker</span>
+            <div class="eyebrow-rule"></div>
+        </div>
+        <h2 class="s2-headline" id="s2Headline"></h2>
+
+        <div class="data-block">
+            <div class="counter-row">
+                <span class="counter-num" id="counterNum">0</span>
+                <span class="counter-pct">%</span>
+            </div>
+            <p class="data-label">of UK holidaymakers say this would change their holiday plans</p>
+            <blockquote class="trend-quote">
+                <p class="trend-text" id="s2Trend"></p>
+            </blockquote>
+            <p class="source-note">Source: Holiday Extras Travel Disruption Tracker</p>
+        </div>
+
+        <div class="stage-nav">
+            <button class="btn-ghost" onclick="goTo(1)">← Back to stories</button>
+            <button class="btn-primary" onclick="goTo(3)">Continue →</button>
+        </div>
+    </div>
+</section>
+
+
+<!-- ══ STAGE 3 — PICK AN ANGLE ══════════════════════ -->
+<section class="stage" id="stage3" aria-label="Pick an angle">
+    <div class="s3-wrap">
+        <div class="s3-header">
+            <p class="kicker">Editorial angle</p>
+            <h2 class="s3-h2">How do we cover it?</h2>
+            <p class="s3-sub">Choose the editorial angle Holiday Extras would take.</p>
+        </div>
+
+        <div class="angle-grid" id="angleGrid"></div>
+
+        <div class="example-outer" id="exampleOuter">
+            <div class="example-inner" id="exampleInner"></div>
+        </div>
+
+        <div class="s3-footer">
+            <button class="btn-ghost" onclick="goTo(2)">← Back</button>
+            <button class="btn-text" onclick="goTo(1)">Start again</button>
+        </div>
+    </div>
+</section>
+
+
+<script>
+/* ══════════════════════════════════════════════════
+   DATA
+══════════════════════════════════════════════════ */
+
+const STORIES = [
+  {
+    id: 'middle-east',
+    card: 'Middle East Conflict',
+    img: 'https://images.unsplash.com/photo-1587474260584-136574528ed5?w=600&q=80',
+    pct: 47,
+    trend: 'Up sharply since the Iran conflict — now the second biggest concern for UK holidaymakers',
+    angle: 3,
+    copy: "The conflict is worrying, but most UK holidays are completely unaffected. We published a full guide covering travellers' rights, insurance, fuel costs, and why there's more reason to travel than you might think.",
+    pub: 'Holiday Extras, 2026',
+    articleTitle: 'Your holiday and the Iran war: what UK travellers need to know',
+    ogImage: 'https://dmy0b9oeprz0f.cloudfront.net/social25/complete-disruption-guide.png',
+    url: 'https://www.holidayextras.com/travel-blog/navigating-the-middle-eastern-conflict.html'
+  },
+  {
+    id: 'trump',
+    card: 'Trump Being Insane',
+    img: 'https://images.pexels.com/photos/6451438/pexels-photo-6451438.jpeg?auto=compress&cs=tinysrgb&w=600',
+    pct: 37,
+    trend: 'Risen from 15% in early 2025, but still trails other concerns — though it makes a great story',
+    angle: 2,
+    copy: "Uncertainty about the US political climate is making some Brits reconsider American holidays. Our data tracked the moment a new NYC mayor triggered a bounce-back in appetite — and we explored what that means for where Brits go next.",
+    pub: 'Travel Weekly',
+    articleTitle: "Election of Democratic New York City mayor triggers reversal in waning appetite for US holidays",
+    ogImage: 'https://dcxnozgahgy2a.cloudfront.net/AcuCustom/Sitename/DAM/334/new_york_city_skyline1_Main.webp',
+    url: 'https://travelweekly.co.uk/news/election-of-democratic-new-york-city-mayor-triggers-reversal-in-waning-appetite-for-us-holidays'
+  },
+  {
+    id: 'wildfires',
+    card: 'Wildfires & Climate',
+    img: 'https://images.pexels.com/photos/28317514/pexels-photo-28317514.jpeg?auto=compress&cs=tinysrgb&w=600',
+    pct: 42,
+    trend: 'Has dipped since summer — a quieter wildfire season has eased anxiety for now',
+    angle: 0,
+    copy: "When wildfires hit a destination, travel insurance is what stands between a ruined holiday and a full refund. We worked with local press to explain exactly what HX insurance covers — and what questions to ask before you book.",
+    pub: 'Echo News',
+    articleTitle: 'Travel insurance and wildfires: what you need to know',
+    ogImage: 'https://www.echo-news.co.uk/resources/images/18265303.jpg?type=og-image',
+    url: 'https://www.echo-news.co.uk/news/24843549.travel-insurance-cover-wildfires-know/'
+  },
+  {
+    id: 'ees',
+    card: 'EU Entry/Exit System (EES)',
+    img: 'https://images.unsplash.com/photo-1436491865332-7a61a109cc05?w=600&q=80',
+    pct: 30,
+    trend: 'Trending upward — more queues appearing in the news as the system rolls out',
+    angle: 1,
+    copy: "The EU's new biometric Entry/Exit System is causing confusion and longer queues at European borders. We've been ahead of this story since before it launched — explaining what it means, what to expect, and how to prepare.",
+    pub: 'Kent Online',
+    articleTitle: "It's going to be huge — people don't really know what to expect",
+    ogImage: 'https://www.kentonline.co.uk/_media/img/J34DQFVU3KH64ID6CDSG.jpg',
+    url: 'https://www.kentonline.co.uk/dover/news/it-s-going-to-be-huge-people-don-t-really-know-what-to-ex-330999/'
+  },
+  {
+    id: 'strikes',
+    card: 'Strikes & Disruptions',
+    img: 'https://images.pexels.com/photos/2612113/pexels-photo-2612113.jpeg?auto=compress&cs=tinysrgb&w=600',
+    pct: 42,
+    trend: 'A consistent concern, but relatively quiet in practice right now',
+    angle: 0,
+    copy: "Strikes are an annual fixture in European travel. Our data tracks holidaymaker concern, and we use it to explain exactly what travel insurance covers — and when it kicks in.",
+    pub: 'Holiday Extras, 2025',
+    articleTitle: "Brits' top travel concerns of summer 2025",
+    ogImage: 'https://dmy0b9oeprz0f.cloudfront.net/holidayextras.co.uk/ppc-images/tripapp-campaign/content/brits-travel-concerns-2025-trump-tower-chicago.jpg',
+    url: 'https://www.holidayextras.com/travel-news/brits-top-travel-concerns-of-summer-2025.html'
+  },
+  {
+    id: 'anti-tourism',
+    card: 'Anti-Tourist Protests',
+    img: 'https://images.unsplash.com/photo-1539037116277-4db20889f2d4?w=600&q=80',
+    pct: 36,
+    trend: 'Has faded from its peak — less press attention than 12 months ago',
+    angle: 3,
+    copy: "Anti-tourism protests make headlines, but the reality for most holidaymakers is far calmer. We published ethical travel guidance on visiting protest-affected destinations respectfully — and why that matters for the future of tourism.",
+    pub: 'Holiday Extras',
+    articleTitle: 'How to be a perfect guest',
+    ogImage: 'https://dmy0b9oeprz0f.cloudfront.net/holidayextras.co.uk/ppc-images/tripapp-campaign/content/perfect-guest-og.jpg',
+    url: 'https://www.holidayextras.com/tips-and-advice/how-to-be-a-perfect-guest.html'
+  },
+  {
+    id: 'price',
+    card: 'Price of Holidays',
+    img: 'https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?w=600&q=80',
+    pct: 48,
+    trend: 'The single biggest concern for UK holidaymakers — leads all other issues',
+    angle: 0,
+    copy: "Holiday costs are the number one concern for UK travellers. We showed — with real data — that pre-booking airport parking, hotels, and lounges through HX can save hundreds of pounds compared to booking on the day.",
+    pub: 'Holiday Extras',
+    articleTitle: 'How to save hundreds by booking airport essentials in advance',
+    ogImage: 'https://hximagecloud.imgix.net/holidayextras.co.uk/ppc-images/tripapp-campaign/content/holiday-saving-pig.jpg',
+    url: 'https://www.holidayextras.com/travel-news/how-to-save-hundreds-by-booking-airport-essentials-in-advance.html'
+  },
+  {
+    id: 'col',
+    card: 'Cost of Living',
+    img: 'https://images.unsplash.com/photo-1579621970588-a35d0e7ab9b6?w=600&q=80',
+    pct: 45,
+    trend: 'Third on the list, but barely separable from the price of holidays concern',
+    angle: 0,
+    copy: "Cost of living pressures make every holiday pound count. The same pre-booking data applies here — we help budget-conscious travellers get more from their airport experience without spending more.",
+    pub: 'Holiday Extras',
+    articleTitle: 'How to save hundreds by booking airport essentials in advance',
+    ogImage: 'https://hximagecloud.imgix.net/holidayextras.co.uk/ppc-images/tripapp-campaign/content/holiday-saving-pig.jpg',
+    url: 'https://www.holidayextras.com/travel-news/how-to-save-hundreds-by-booking-airport-essentials-in-advance.html'
+  }
+];
+
+const ANGLES = [
+  { title: 'How our products help',       desc: 'HX insurance, parking, lounges, hotels as the solution' },
+  { title: 'Smart tech and know-how',     desc: 'Tips, tools, and clever workarounds' },
+  { title: 'Go somewhere else instead',   desc: 'Alternative destinations or approaches' },
+  { title: "Don't panic, just go",        desc: 'Reassurance-led: facts, reality check, reasons to travel anyway' }
+];
+
+/* ══════════════════════════════════════════════════
+   STATE
+══════════════════════════════════════════════════ */
+
+let currentStory = null;
+let currentStage = 1;
+let counterRAF   = null;
+
+/* ══════════════════════════════════════════════════
+   BUILD UI
+══════════════════════════════════════════════════ */
+
+function buildStoryGrid() {
+  const grid = document.getElementById('storyGrid');
+  grid.innerHTML = STORIES.map((s, i) => `
+    <button class="story-card" onclick="pickStory('${s.id}')" aria-label="${s.card}">
+      <img src="${s.img}" alt="${s.card}" loading="lazy">
+      <div class="story-card-overlay">
+        <span class="story-num">${String(i + 1).padStart(2, '0')}</span>
+        <div>
+          <div class="story-headline">${s.card}</div>
+          <div class="story-cta">Explore →</div>
+        </div>
+      </div>
+    </button>
+  `).join('');
+}
+
+function buildAngleGrid() {
+  const grid = document.getElementById('angleGrid');
+  grid.innerHTML = ANGLES.map((a, i) => `
+    <button class="angle-card" id="angle${i}" onclick="pickAngle(${i})" aria-label="${a.title}">
+      <div class="angle-idx">${String(i + 1).padStart(2, '0')}</div>
+      <div class="angle-title">${a.title}</div>
+      <div class="angle-desc">${a.desc}</div>
+      <div class="angle-badge">✓ HX uses this</div>
+    </button>
+  `).join('');
+}
+
+/* ══════════════════════════════════════════════════
+   NAVIGATION
+══════════════════════════════════════════════════ */
+
+function goTo(n) {
+  if (n === currentStage) return;
+
+  const from = document.getElementById('stage' + currentStage);
+  const to   = document.getElementById('stage' + n);
+
+  from.classList.add('exiting');
+  from.classList.remove('active');
+
+  setTimeout(() => {
+    from.classList.remove('exiting');
+
+    if (n === 2) prepareStage2();
+    if (n === 3) prepareStage3();
+
+    to.classList.add('active');
+    currentStage = n;
+    updateProgress();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    if (n === 2) setTimeout(() => runCounter(currentStory.pct), 400);
+  }, 300);
+}
+
+function updateProgress() {
+  [1, 2, 3].forEach(i => {
+    const el = document.getElementById('step' + i);
+    el.classList.remove('active', 'done');
+    if (i === currentStage) el.classList.add('active');
+    if (i <  currentStage) el.classList.add('done');
+  });
+}
+
+/* ══════════════════════════════════════════════════
+   STORY SELECTION
+══════════════════════════════════════════════════ */
+
+function pickStory(id) {
+  currentStory = STORIES.find(s => s.id === id);
+  goTo(2);
+}
+
+/* ══════════════════════════════════════════════════
+   STAGE 2 — DATA
+══════════════════════════════════════════════════ */
+
+function prepareStage2() {
+  if (!currentStory) return;
+  document.getElementById('s2Headline').textContent = currentStory.card;
+  document.getElementById('s2Trend').textContent    = currentStory.trend;
+  document.getElementById('counterNum').textContent = '0';
+}
+
+function runCounter(target) {
+  if (counterRAF) cancelAnimationFrame(counterRAF);
+  const el       = document.getElementById('counterNum');
+  const duration = 1650;
+  const start    = performance.now();
+  const easeOut  = t => 1 - Math.pow(1 - t, 3);
+
+  function tick(now) {
+    const t = Math.min((now - start) / duration, 1);
+    el.textContent = Math.round(easeOut(t) * target);
+    if (t < 1) {
+      counterRAF = requestAnimationFrame(tick);
+    } else {
+      el.textContent = target;
+      counterRAF = null;
+    }
+  }
+  counterRAF = requestAnimationFrame(tick);
+}
+
+/* ══════════════════════════════════════════════════
+   STAGE 3 — ANGLE PICKER
+══════════════════════════════════════════════════ */
+
+function prepareStage3() {
+  buildAngleGrid();
+  const outer = document.getElementById('exampleOuter');
+  outer.classList.remove('open');
+  document.getElementById('exampleInner').innerHTML = '';
+}
+
+function pickAngle(chosen) {
+  if (!currentStory) return;
+  const correct = currentStory.angle;
+  const s       = currentStory;
+
+  // Lock and colour all angle cards
+  ANGLES.forEach((_, i) => {
+    const card = document.getElementById('angle' + i);
+    card.classList.add('locked', i === correct ? 'correct' : 'incorrect');
+    card.onclick = null;
+  });
+
+  // Build press clipping card
+  document.getElementById('exampleInner').innerHTML = `
+    <div class="example-kicker">How Holiday Extras covered this story</div>
+    <p class="example-copy">"${s.copy}"</p>
+    <div class="example-divider"></div>
+    <a href="${s.url}" class="press-card" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
+      <div class="press-img">
+        <img src="${s.ogImage}" alt="${s.articleTitle}" loading="lazy">
+      </div>
+      <div class="press-body">
+        <div>
+          <div class="press-pub">${s.pub}</div>
+          <div class="press-headline">${s.articleTitle}</div>
+        </div>
+        <span class="press-link">
+          Read the story
+          <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="1" y1="9" x2="9" y2="1"/>
+            <polyline points="4,1 9,1 9,6"/>
+          </svg>
+        </span>
+      </div>
+    </a>
+  `;
+
+  // Reveal panel
+  requestAnimationFrame(() => {
+    document.getElementById('exampleOuter').classList.add('open');
+    setTimeout(() => {
+      document.getElementById('exampleOuter').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 300);
+  });
+}
+
+/* ══════════════════════════════════════════════════
+   INIT
+══════════════════════════════════════════════════ */
+
+buildStoryGrid();
+buildAngleGrid();
+</script>
+</body>
+</html>
